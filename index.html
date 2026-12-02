@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f5f2">
+  <title>语义工坊 · Word2Vec 实验游戏</title>
+  <link href="css/wevi.css" rel="stylesheet">
+  <link href="css/game.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="语义工坊首页">
+        <span class="brand-mark" aria-hidden="true">W</span>
+        <span><strong>语义工坊</strong><small>排列语料，训练关系</small></span>
+      </a>
+      <div class="run-estimate"><span class="live-dot"></span>五关造句 · 关系发现</div>
+      <div class="run-hud" aria-label="实验状态">
+        <div class="hud-item"><span>关卡</span><strong id="question-counter">1 / 5</strong></div>
+        <div class="hud-item"><span>训练轮次</span><strong id="streak-value">0</strong></div>
+        <div class="hud-item"><span>共现样本</span><strong id="insight-value">0</strong></div>
+        <div class="hud-item health-hud"><span>总分</span><strong id="hp-value">0</strong></div>
+      </div>
+    </header>
+
+    <nav class="floor-track" aria-label="遗迹进度">
+      <ol id="floor-track-list"></ol>
+    </nav>
+
+    <main class="game-layout">
+      <section class="expedition-column" aria-label="造句实验">
+        <div class="floor-heading">
+          <div>
+            <p class="eyebrow" id="floor-kicker">第 1 关 · 家里的小伙伴</p>
+            <h1 id="floor-title">把词放进句子</h1>
+          </div>
+          <div class="floor-meta">
+            <span class="room-badge" id="room-type">训练</span>
+            <span id="room-counter">样本 0</span>
+          </div>
+        </div>
+
+        <section class="arena" aria-labelledby="encounter-title">
+          <div class="arena-topline">
+            <div class="enemy-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span id="encounter-kind">共现工作台</span>
+            <span class="arena-seed" id="encounter-seed">五词窗口</span>
+          </div>
+          <div id="encounter-view">
+            <div class="question-block">
+              <p class="question-label" id="encounter-title">排出一句合理的话</p>
+              <p class="context-line">目标词 <span class="context-token" id="context-token">小猫</span></p>
+              <p class="sentence-prompt" id="sentence-prompt">用上下滚轮组成句子。中间固定词不能移动。</p>
+              <p class="question-hint" id="question-hint">滑动只能改变本列词序，句子确认后才会训练。</p>
+            </div>
+            <section class="word-board" aria-label="句子词汇滚轮">
+              <div class="sentence-rail" id="sentence-rail"></div>
+              <div id="word-columns" class="word-columns"></div>
+            </section>
+            <div class="sample-ledger" aria-live="polite"><strong id="sample-count">0</strong><span> / 3 次训练</span><span class="sample-last" id="sample-last">滚动每列，拼出一句话。</span></div>
+            <div class="board-actions"><div class="board-buttons"><button class="secondary-button" id="restore-sentence" type="button">↺ 复原句子</button><button class="primary-button" id="commit-sample" type="button">训练并重排 <span aria-hidden="true">↻</span></button><button class="primary-button verify-level-button" id="verify-level" type="button" hidden>验证关系 <span aria-hidden="true">→</span></button></div></div>
+            <section class="equation-builder" id="validation-view" aria-label="向量关系式" hidden>
+              <div class="equation-title"><div><span class="eyebrow">关系验证</span><h2>向量关系相似</h2></div><span id="equation-score" class="equation-score">尚未验证</span></div>
+              <p class="equation-copy">选择向量填入 <b>A − B ≈ C − D</b>，用真实向量方向验证句子学到的关系。</p>
+              <div id="equation-slots" class="equation-slots"></div>
+              <div id="word-picker" class="word-picker" aria-label="选择词汇"></div>
+              <div class="equation-actions"><button id="clear-equation" class="secondary-button" type="button">清空</button><button id="verify-equation" class="primary-button" type="button">验证 <span aria-hidden="true">→</span></button></div>
+              <button id="skip-level" class="text-button skip-level" type="button">不验证，0 分前进</button>
+            </section>
+            <div class="feedback-panel" id="feedback-panel" hidden aria-live="polite">
+              <div class="feedback-heading"><span class="feedback-mark" id="feedback-mark"></span><strong id="feedback-title"></strong></div>
+              <p id="feedback-copy"></p>
+              <div class="model-guess"><span>目标关系余弦</span><strong id="model-guess-word"></strong><span id="model-guess-confidence"></span></div>
+              <div class="angle-viz-wrap"><canvas id="equation-geometry" aria-label="四个词向量及关系差向量夹角图"></canvas><span id="angle-viz-caption">箭头夹角会显示在这里。</span></div>
+              <div class="failure-actions" id="failure-actions" hidden>
+                <button class="primary-button" id="accept-result" type="button">接受结算</button>
+                <button class="secondary-button" id="restart-level" type="button">推翻并恢复本关</button>
+                <button class="text-button" id="restart-all" type="button">重开整局</button>
+              </div>
+            </div>
+            <div class="arena-footer">
+              <span class="training-note" id="training-note">向量参数来自实时训练；2D 坐标为 PCA 投影，分数在完整向量空间计算。</span>
+            </div>
+          </div>
+
+          <section class="reward-view" id="reward-view" hidden aria-labelledby="reward-title">
+            <p class="eyebrow" id="lesson-modal-kicker">本关知识</p>
+            <h2 id="reward-title">向量会记住上下文</h2>
+            <div id="lesson-modal-copy" class="lesson-modal-copy"></div>
+            <button id="lesson-continue" class="primary-button" type="button">下一关 <span aria-hidden="true">→</span></button>
+          </section>
+
+          <section class="finish-view" id="finish-view" hidden aria-labelledby="finish-title">
+            <p class="eyebrow">五关实验记录</p>
+            <h2 id="finish-title">关系如何进入词向量</h2>
+            <p id="finish-copy"></p>
+            <div class="finish-stats" id="finish-stats"></div>
+            <div id="finish-map" class="finish-map"></div>
+            <button class="primary-button" id="restart-button" type="button">重新开始 <span aria-hidden="true">↻</span></button>
+          </section>
+        </section>
+
+        <details class="experiment-details">
+          <summary>实验参数与训练语料</summary>
+          <div class="experiment-controls">
+            <label for="config-text">模型参数 JSON</label>
+            <textarea rows="3" id="config-text" spellcheck="false" readonly></textarea>
+            <label for="input-text">共现训练样本（上下文|目标词）</label>
+            <textarea rows="6" id="input-text" spellcheck="false" readonly></textarea>
+            <div class="experiment-actions" hidden>
+              <button id="btn-restart" type="button">载入参数并重置</button>
+              <button id="btn-learning-rate" type="button">更新参数</button>
+              <label for="sel-presets">旧版预设</label>
+              <select id="sel-presets"></select>
+              <button id="btn-next" type="button">单步</button>
+              <button id="btn-next20" type="button">训练 20 次</button>
+              <button id="btn-next100" type="button">训练 100 次</button>
+              <button id="btn-next500" type="button">训练 500 次</button>
+              <button id="btn-pca" type="button">重算 PCA</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <aside class="model-column" aria-label="黄金词与目标词向量图">
+        <div class="viz-stage">
+          <section id="map-panel" class="viz-panel active" role="tabpanel">
+            <div class="map-frame"><canvas id="embedding-map" aria-label="金色词和本关目标词的二维主成分投影"></canvas><button class="map-expand" id="map-expand" type="button" aria-label="展开向量地图" title="展开向量地图">+</button></div>
+            <div class="map-legend"><span><i class="legend-dot gold"></i>金色词</span><span><i class="legend-dot teal"></i>目标词</span></div>
+            <p class="model-meta">loss <span id="loss-value">—</span><i>·</i> dim <span id="dimension-value">8</span><i>·</i> lr <span id="learning-rate-value">0.16</span></p>
+          </section>
+        </div>
+        <div hidden id="scatterplot-vis"></div>
+        <div hidden class="alert" id="error" role="alert"></div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="map-modal" id="map-modal" hidden role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
+    <div class="map-modal-content"><div class="map-modal-heading"><h2 id="map-modal-title">词向量地图</h2><button type="button" id="map-close" aria-label="关闭地图">×</button></div><canvas id="expanded-map" aria-label="可交互词向量地图"></canvas><p>点击箭头检查词向量。坐标由 PCA 投影，方向余弦在原始隐藏维度计算。</p></div>
+  </div>
+
+  <div class="training-modal" id="training-modal" hidden role="dialog" aria-modal="true" aria-labelledby="training-modal-title">
+    <div class="training-modal-card"><span class="eyebrow">真实梯度更新</span><h2 id="training-modal-title">目标词向量已更新</h2><div class="delta-reading"><span>向量移动量</span><strong id="vector-delta">0.000</strong></div><p id="training-modal-copy"></p><button class="primary-button" id="training-modal-close" type="button">继续造句</button></div>
+  </div>
+
+  <div class="start-overlay" id="start-overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
+    <div class="start-card">
+      <div class="start-mark" aria-hidden="true">∑</div>
+      <p class="eyebrow">WORD2VEC · 5 关造句实验</p>
+      <h1 id="start-title">让词语在相似语境里相遇</h1>
+      <p class="start-lead">Word2Vec 会根据词语周围出现的上下文学习词向量。相似的上下文，可能让词向量形成相似的关系方向。</p>
+      <div class="start-rule"><span class="rule-token gold-token">●</span><span><b>金色词</b>是稳定参照。尽量把它们放进句子，训练不会改变它们。</span></div>
+      <div class="start-rule"><span class="rule-token target-token">●</span><span><b>青色词</b>是本关目标。滚动词列造句，让它与金色词在上下文相遇。</span></div>
+      <div class="start-rule"><span class="rule-icon">↗</span><span>每关训练至少 3 次，再用 <b>A − B ≈ C − D</b> 检验向量关系。</span></div>
+      <p class="start-footnote">每次训练都会真实更新模型。验证看余弦夹角；不满意可恢复本关重练。</p>
+      <button id="start-game" class="primary-button" type="button">开始游戏 <span aria-hidden="true">→</span></button>
+    </div>
+  </div>
+
+  <script src="js/jquery-2.1.3.min.js"></script>
+  <script src="js/d3.v3.min.js"></script>
+  <script src="js/assert.js"></script>
+  <script src="js/pca.js"></script>
+  <script src="js/vector_math.js"></script>
+  <script src="js/toyw2v.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
